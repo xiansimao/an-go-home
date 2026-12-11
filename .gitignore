@@ -1,0 +1,10 @@
+/node_modules/
+/.dev/
+/library/
+/temp/
+/local/
+/profiles/
+/build/
+/.creator/
+/苔灯小邮局/
+/*.docx

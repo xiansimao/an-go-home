@@ -1,0 +1,50 @@
+[
+  {
+    "id": "window-07",
+    "version": 13,
+    "rows": ["a> . . . . .", ". . . . . a"],
+    "difficulty": {
+      "isTutorial": true,
+      "guide": "点小兔，走进圆环就能到另一行",
+      "par": 1,
+      "limit": 4,
+      "reference": ["p0"],
+      "campaign": { "block": 3, "score": 8 }
+    },
+    "floors": [
+      { "type": "portal", "id": "ring", "x": 2, "y": 0, "to": { "x": 5, "y": 1 }, "uses": 1, "intent": "只演示跨行落点" }
+    ]
+  },
+  {
+    "id": "window-13",
+    "version": 13,
+    "rows": ["a> . a . .", ". . . . ."],
+    "difficulty": {
+      "isTutorial": true,
+      "guide": "点小兔，让沼泽把它停在屋前",
+      "par": 1,
+      "limit": 4,
+      "reference": ["p0"],
+      "campaign": { "block": 5, "score": 8 }
+    },
+    "floors": [
+      { "type": "mud", "id": "marsh", "x": 3, "y": 0, "uses": 1, "intent": "在唯一的小屋位置前止步" }
+    ]
+  },
+  {
+    "id": "window-19",
+    "version": 13,
+    "rows": ["c> . . . .", ". . . . .", ". . c . ."],
+    "difficulty": {
+      "isTutorial": true,
+      "guide": "点小猫，助跑两格就能弹到小屋",
+      "par": 1,
+      "limit": 4,
+      "reference": ["p0"],
+      "campaign": { "block": 7, "score": 8 }
+    },
+    "floors": [
+      { "type": "spring", "id": "spring", "x": 2, "y": 0, "direction": "v", "distance": 2, "uses": 1, "intent": "一次水平助跑后向下弹到小屋" }
+    ]
+  }
+]

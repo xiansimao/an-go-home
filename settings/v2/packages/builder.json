@@ -1,0 +1,39 @@
+{
+  "__version__": "1.3.9",
+  "bundleConfig": {
+    "custom": {
+      "p0-local-levels": {
+        "displayName": "Local level subpackage",
+        "configs": {
+          "web": {
+            "preferredOptions": {
+              "compressionType": "merge_dep",
+              "isRemote": false
+            },
+            "fallbackOptions": {
+              "compressionType": "merge_dep",
+              "isRemote": false
+            }
+          },
+          "native": {
+            "preferredOptions": {
+              "compressionType": "merge_dep",
+              "isRemote": false
+            },
+            "fallbackOptions": {
+              "compressionType": "merge_dep",
+              "isRemote": false
+            }
+          },
+          "miniGame": {
+            "configMode": "fallback",
+            "fallbackOptions": {
+              "compressionType": "subpackage",
+              "isRemote": false
+            }
+          }
+        }
+      }
+    }
+  }
+}

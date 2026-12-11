@@ -1,0 +1,22 @@
+{
+  "name": "window-order",
+  "version": "0.13.0",
+  "private": true,
+  "creator": {
+    "version": "3.8.8"
+  },
+  "scripts": {
+    "demo": "node scripts/dev/serve-demo.cjs",
+    "build": "node scripts/dev/tsc.cjs -p tsconfig.core.json",
+    "test": "npm run build && node --test tests/*.test.cjs",
+    "verify:chapter": "npm run build && node scripts/dev/verify-chapter.cjs --json",
+    "verify:campaign": "npm run build && node scripts/dev/verify-campaign.cjs",
+    "verify:first-chapter": "npm run build && node scripts/dev/verify-campaign.cjs --through=29",
+    "typecheck": "node scripts/dev/tsc.cjs -p tsconfig.json",
+    "check:wechat": "node scripts/dev/check-wechat-build.cjs"
+  },
+  "devDependencies": {
+    "typescript": "5.8.2"
+  },
+  "uuid": "88d1adec-149b-4c9d-aec7-2f94641b8d63"
+}

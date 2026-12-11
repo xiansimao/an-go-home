@@ -1,0 +1,14 @@
+{
+  "compilerOptions": {
+    "target": "ES2017",
+    "module": "CommonJS",
+    "lib": ["ES2017"],
+    "strict": true,
+    "isolatedModules": true,
+    "noEmitOnError": true,
+    "forceConsistentCasingInFileNames": true,
+    "rootDir": "assets/scripts",
+    "outDir": ".dev/core"
+  },
+  "include": ["assets/scripts/core/**/*.ts", "assets/scripts/platform/**/*.ts"]
+}
