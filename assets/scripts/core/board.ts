@@ -168,6 +168,7 @@ export function move(level: Level, board: Board, action: string): Move {
   let stoppedBy: string | undefined;
   if (active) {
     if (!canUseSkill(level, from)) return { status: 'blocked' };
+    if (!followsRoad(x, y)) return { status: 'blocked' };
     const prevented = level.difficulty.preventedSkill;
     if (prevented?.animal === id && at(prevented.at, x, y)) return { status: 'blocked' };
     skill = SKILLS[from.kind];
@@ -178,6 +179,7 @@ export function move(level: Level, board: Board, action: string): Move {
       if (!broken) return { status: 'blocked' };
     } else {
       const far = { x: x + delta.x * 2, y: y + delta.y * 2 };
+      if (!followsRoad(near.x, near.y)) return { status: 'blocked' };
       const ditch = mudAt(near.x, near.y);
       if (closedGate(near.x, near.y) || (level.difficulty.jumpRequiresObstacle && !ditch &&
           !board.obstacles.some(crate => at(crate, near.x, near.y)))) return { status: 'blocked' };

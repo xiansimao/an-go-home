@@ -35,6 +35,7 @@ test('the first twenty-nine levels satisfy score, tutorial, replay, ablation and
   const result = verifyPublished(29);
   assert.equal(result.length, 29);
   assert.deepEqual(result.slice(0, 5).map(item => item.shortest), [1, 2, 3, 4, 6]);
+  assert.deepEqual([result[5].shortest, result[5].depth, result[5].animals], [16, 2, 3]);
   assert.deepEqual(result.filter(item => item.shortest === 1).map(item => item.block), [1, 3, 5, 7]);
   assert.ok(result[10].shared.some(item => item.deadOrders > 0 && item.depletedDead));
   assert.ok(result[28].marshProof.every(item => item.withoutStop === null));

@@ -142,17 +142,27 @@ function verifySharedTerrain(level, floor, users) {
 }
 
 function verifyFork(level, fork, trace) {
-  const routes = new Map();
+  const routes = new Map(trace.filter(step => step.floor === fork).map(({ result }) =>
+    [result.from.direction, result.to.x + ',' + result.to.y]));
+  const group = roadGroups(level, initialBoard(level)).find(item => item.level.floors.includes(fork));
   let hasRealChoice = false;
-  for (const step of trace) {
-    const alternatives = variants(level, step.before).filter(result => effect(result) === fork);
+  const seen = new Set();
+  const pending = [group.board];
+  while (pending.length && !hasRealChoice) {
+    const board = pending.pop();
+    const key = JSON.stringify([board.pieces, board.remaining, board.opened, board.obstacles]);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    assert.ok(seen.size < SEARCH_LIMIT, level.id + ' branch search exceeded its resource limit');
+    const moves = variants(group.level, board);
+    const alternatives = moves.filter(result => effect(result) === fork);
+    pending.push(...moves.map(result => result.board));
+    if (alternatives.length < 2) continue;
     const costs = new Set();
     for (const result of alternatives) {
-      const solved = solve(level, result.board, SEARCH_LIMIT);
+      const solved = solve(group.level, result.board, SEARCH_LIMIT);
       assert.notEqual(solved.status, 'unknown', level.id + ' unchecked branch ' + fork.id);
-      if (solved.status !== 'solved') continue;
-      routes.set(result.from.direction, result.to.x + ',' + result.to.y + ',' + result.to.direction);
-      costs.add(solved.actions.length);
+      costs.add(solved.status === 'solved' ? solved.actions.length : Infinity);
     }
     if (costs.size > 1) hasRealChoice = true;
   }
@@ -209,6 +219,37 @@ function verifyGroupMoves(level, length) {
   const initial = level.pieces.map(() => 0);
   walk(initialBoard(level), initial, initial);
   assert.ok(found, level.id + ' missing shortest route');
+}
+
+function verifyCageApproaches(level, trace) {
+  let skillSwitch = 0;
+  for (const rule of level.partnerships.filter(item => item.type === 'cage')) {
+    const opening = trace.find(({ result }) => result.opened === rule.opens);
+    assert.ok(opening, level.id + ' unreachable cage switch');
+    const { level: part, board } = roadGroups(level, initialBoard(level))
+      .find(item => item.level.partnerships.includes(rule));
+    const visited = new Set();
+    const queue = [board];
+    let ordinary = false;
+    for (let index = 0; index < queue.length && !ordinary; index++) {
+      const current = queue[index];
+      const key = JSON.stringify([current.pieces, current.remaining, current.opened, current.obstacles]);
+      if (visited.has(key)) continue;
+      visited.add(key);
+      assert.ok(visited.size < SEARCH_LIMIT, level.id + ' cage approach search limit');
+      for (const result of variants(part, current)) {
+        if (result.from.id === rule.piece && result.skill) continue;
+        if (result.opened === rule.opens) {
+          ordinary = true;
+          break;
+        }
+        queue.push(result.board);
+      }
+    }
+    if (!ordinary) skillSwitch++;
+    else assert.ok(opening.floor && opening.result.effect?.redirected, level.id + ' cage uses a plain walking switch');
+  }
+  return skillSwitch;
 }
 
 function verifyBorrowing(level, trace, length) {
@@ -285,9 +326,11 @@ function verifyBorrowing(level, trace, length) {
 
 function verifyChallenge(level, section, { draftScore = false } = {}) {
   const { difficulty } = level;
-  assert.equal(level.width, section.boardSize, level.id + ' wrong width');
-  assert.equal(level.height, section.boardSize, level.id + ' wrong height');
-  assert.ok(level.pieces.length >= section.minimumAnimals, level.id + ' too few animals');
+  const openingRelay = level.id === 'window-06';
+  assert.equal(level.width, openingRelay ? 5 : section.boardSize, level.id + ' wrong width');
+  assert.equal(level.height, openingRelay ? 6 : section.boardSize, level.id + ' wrong height');
+  assert.ok(openingRelay ? level.pieces.length === 3 : level.pieces.length >= section.minimumAnimals,
+    level.id + ' wrong animal count');
   assert.ok(!difficulty.isTutorial, level.id + ' unexpected tutorial');
   if (section.number <= 8) {
     const allowed = { 2: [], 4: ['portal'], 6: ['mud', 'portal'], 8: ['spring', 'portal', 'mud'] }[section.number];
@@ -349,6 +392,7 @@ function verifyChallenge(level, section, { draftScore = false } = {}) {
       angles.every(angle => angles.filter(value => value === angle).length <= 2),
     level.id + ' repeated or insufficient turn angles');
   }
+  if (section.number === 16) counts.skillSwitch = verifyCageApproaches(level, trace);
   const skillCounts = trace.reduce((all, step) => {
     if (step.result.skill) all[step.result.skill]++;
     return all;
@@ -357,12 +401,25 @@ function verifyChallenge(level, section, { draftScore = false } = {}) {
   counts.breakUses = skillCounts.break;
   counts.skillUses = counts.jumpUses + counts.breakUses;
   for (const [kind, count] of Object.entries({ ...skillCounts, allSkills: counts.skillUses })) {
-    if (count) shortest({ ...level, difficulty: { ...difficulty, limit, actionLimits: { [kind]: count - 1 } } }, length);
+    if (!count) continue;
+    let required = 0;
+    for (const { level: part } of roadGroups(level, initialBoard(level))) {
+      const partLength = shortest(part);
+      const partIds = new Set(part.pieces.map(piece => piece.id));
+      const used = trace.filter(({ result }) => partIds.has(result.from.id) &&
+        result.skill && (kind === 'allSkills' || result.skill === kind)).length;
+      for (let uses = 0; uses <= used; uses++) {
+        const capped = { ...part, difficulty: { ...part.difficulty, limit: partLength, actionLimits: { [kind]: uses } } };
+        if (shortest(capped) !== null) { required += uses; break; }
+      }
+    }
+    assert.equal(required, count, level.id + ' has optional ' + kind + ' actions on a shortest path');
   }
   for (const [kind, minimum] of Object.entries(section.minimum ?? {})) {
     assert.ok((counts[kind] ?? 0) >= minimum, level.id + ' below quota for ' + kind);
   }
   const { depth: dependency, crossSkill, marshProof } = verifyBorrowing(level, trace, length);
+  if (openingRelay) assert.ok(dependency >= 2 && length <= 18, level.id + ' opening relay is too long or missing a dependency');
   const depth = Math.max(dependency, ...shared.filter(proof => proof.deadOrders > 0).map(proof => proof.users.length - 1));
   if (section.number >= 12) assert.ok(crossSkill && depth > 0, level.id + ' no essential cross-animal skill');
   if (!draftScore) assert.equal(difficulty.campaign.score, campaignScore(length, depth), level.id + ' wrong difficulty score');
@@ -422,6 +479,9 @@ function verifyCampaignSlice(levels, options = {}) {
     assert.ok(['>', '<', '^', 'v'].every(direction => springBlock.some(row => row.springDirections.includes(direction))),
       'Spring block must cover the four axis directions');
   }
+  const cageBlock = rows.filter(row => row.block === 16);
+  if (cageBlock.length >= 3) assert.ok(cageBlock.filter(row => row.counts.skillSwitch > 0).length >= 3,
+    'Cage block needs three or more skill-gated levels');
   return rows;
 }
 
@@ -456,6 +516,6 @@ module.exports = { verifyOpeningAndDrafts, verifyPublished, verifyCampaignSlice 
 if (require.main === module) {
   const through = process.argv.find(arg => arg.startsWith('--through='));
   const result = process.argv.includes('--drafts') ? verifyOpeningAndDrafts() :
-    verifyPublished(through ? Number(through.split('=')[1]) : 83);
+    verifyPublished(through ? Number(through.split('=')[1]) : require('../../.dev/core/core/level-pack.js').LEVEL_COUNT);
   console.log(JSON.stringify(result, null, 2));
 }

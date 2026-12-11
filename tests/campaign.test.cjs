@@ -4,6 +4,7 @@ const { CAMPAIGN, campaignScore } = require('../.dev/core/core/campaign.js');
 const { initialBoard, move, solve } = require('../.dev/core/core/board.js');
 const { parseLevelPack } = require('../.dev/core/core/level-pack.js');
 const { createCatalog, parseLevel } = require('../.dev/core/core/levels.js');
+const { roadGroups } = require('../.dev/core/core/roads.js');
 const { ProgressStore } = require('../.dev/core/core/progress.js');
 const { MemoryStorage } = require('../.dev/core/core/storage.js');
 const { verifyOpeningAndDrafts, verifyPublished } = require('../scripts/dev/verify-campaign.cjs');
@@ -54,6 +55,21 @@ test('a skill quota can be constrained in the exact search without changing a sa
   assert.equal(end.skillActions.break, 2);
   const capped = { ...level, difficulty: { ...level.difficulty, actionLimits: { allSkills: 1 } } };
   assert.equal(solve(capped).status, 'dead');
+});
+
+test('road grouping keeps the diagonal corner collision and still solves a separate track', () => {
+  const level = parseLevel('diagonal-components', 1,
+    ['a> . . . .','b> . . . .','. . . a b','. . . . .','c> . c . .'], {}, [
+      { type: 'turn', x: 1, y: 0, degrees: 45, id: 'turn', uses: 1, intent: 'Diagonal road' },
+    ], { roads: ['0,0 1,0 3,2','0,1 4,1 4,2','0,4 2,4'] });
+  const groups = roadGroups(level, initialBoard(level));
+  assert.deepEqual(groups.map(group => group.board.pieces.length), [2, 1]);
+  const split = solve(level);
+  const whole = solve({ ...level, difficulty: { actionLimits: {} } });
+  assert.equal(split.status, 'solved');
+  assert.equal(whole.status, 'solved');
+  assert.equal(split.actions.length, whole.actions.length);
+  assert.ok(split.actions.reduce((board, input) => move(level, board, input).board, initialBoard(level)).won);
 });
 
 test('integration practice saves both phases independently and cannot advance the level early', () => {

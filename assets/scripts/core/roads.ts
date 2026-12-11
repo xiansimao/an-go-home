@@ -7,6 +7,11 @@ export interface RoadNetwork {
   outgoing(x: number, y: number): readonly Direction[];
 }
 
+const vectors: Readonly<Record<Direction, Point>> = {
+  '>': { x: 1, y: 0 }, '<': { x: -1, y: 0 }, v: { x: 0, y: 1 }, '^': { x: 0, y: -1 },
+  '↗': { x: 1, y: -1 }, '↘': { x: 1, y: 1 }, '↙': { x: -1, y: 1 }, '↖': { x: -1, y: -1 },
+};
+
 export function parseRoads(raw: unknown, width: number, height: number, id: string): RoadNetwork | undefined {
   if (raw === undefined) return undefined;
   const invalid = (): never => { throw new Error('Invalid road layout in ' + id); };
@@ -25,8 +30,10 @@ export function parseRoads(raw: unknown, width: number, height: number, id: stri
       let { x, y } = corners[index - 1];
       const end = corners[index];
       const dx = Math.sign(end.x - x), dy = Math.sign(end.y - y);
-      if (Boolean(dx) === Boolean(dy)) return invalid();
-      const direction: Direction = dx > 0 ? '>' : dx < 0 ? '<' : dy > 0 ? 'v' : '^';
+      if ((!dx && !dy) || (dx && dy && Math.abs(end.x - x) !== Math.abs(end.y - y))) return invalid();
+      const direction = (Object.keys(vectors) as Direction[]).find(key =>
+        vectors[key].x === dx && vectors[key].y === dy);
+      if (!direction) return invalid();
       while (x !== end.x || y !== end.y) {
         const cell = y * width + x;
         const labels = edges.get(cell) ?? [];
@@ -42,9 +49,7 @@ export function parseRoads(raw: unknown, width: number, height: number, id: stri
 }
 
 export function roadGroups(level: Level, board: Board): { level: Level; board: Board }[] {
-  if (!level.roads || level.difficulty.skills?.length || level.partnerships?.length ||
-      level.floors.some(floor => floor.type === 'fork' || floor.type === 'turn') ||
-      board.pieces.some(piece => '><^v'.indexOf(piece.direction) < 0)) return [{ level, board }];
+  if (!level.roads || level.difficulty.actionLimits) return [{ level, board }];
   const { width, height } = level;
   const index = (point: Point): number => point.y * width + point.x;
   const parents = Array.from({ length: width * height }, (_, i) => i);
@@ -56,28 +61,45 @@ export function roadGroups(level: Level, board: Board): { level: Level; board: B
     return i;
   };
   const join = (a: Point, b: Point): void => { parents[root(index(a))] = root(index(b)); };
-  const walks: Readonly<Record<string, Point>> = {
-    '>': { x: 1, y: 0 }, '<': { x: -1, y: 0 }, v: { x: 0, y: 1 }, '^': { x: 0, y: -1 },
+  const addStep = (a: Point, d: Point): Point | undefined => {
+    const b = { x: a.x + d.x, y: a.y + d.y };
+    if (b.x < 0 || b.y < 0 || b.x >= width || b.y >= height) return undefined;
+    join(a, b);
+    if (d.x && d.y) {
+      join(a, { x: b.x, y: a.y });
+      join(a, { x: a.x, y: b.y });
+    }
+    return b;
   };
   for (let y = 0; y < height; y++) {
     for (let x = 0; x < width; x++) {
       for (const direction of level.roads.outgoing(x, y)) {
-        const d = walks[direction];
-        join({ x, y }, { x: x + d.x, y: y + d.y });
+        addStep({ x, y }, vectors[direction]);
       }
     }
   }
   for (const floor of level.floors) {
     if (floor.type === 'portal') join(floor, floor.to);
-    if (floor.type === 'spring') {
-      const d = walks[floor.direction];
-      if (!d) return [{ level, board }];
-      for (let run = 1; run <= floor.distance; run++) {
-        const x = floor.x + d.x * run, y = floor.y + d.y * run;
-        if (x < 0 || y < 0 || x >= width || y >= height) break;
-        join(floor, { x, y });
+    if (floor.type === 'fork') {
+      for (const direction of Object.keys(floor.exits) as Direction[]) {
+        const exit = floor.exits[direction];
+        if (exit) join(floor, exit.to);
       }
     }
+    if (floor.type === 'spring') {
+      let cell: Point | undefined = floor;
+      for (let run = 0; cell && run < floor.distance; run++) {
+        cell = addStep(cell, vectors[floor.direction]);
+      }
+    }
+  }
+  const partnerships = level.partnerships ?? [];
+  for (const rule of partnerships) {
+    const source = board.pieces.find(piece => piece.id === rule.piece);
+    const dependent = rule.type === 'cage' ? board.pieces.find(piece => piece.id === rule.opens) :
+      level.floors.find(floor => floor.id === rule.floor);
+    if (source) join(source, rule);
+    if (dependent) join(rule, dependent);
   }
   const groups = new Set(board.pieces.map(piece => root(index(piece))));
   if (groups.size <= 1) return [{ level, board }];
@@ -86,7 +108,7 @@ export function roadGroups(level: Level, board: Board): { level: Level; board: B
     const pieces = board.pieces.filter(belongs);
     return {
       level: { ...level, pieces: level.pieces.filter(belongs), targets: level.targets.filter(belongs),
-        floors: level.floors.filter(belongs) },
+        floors: level.floors.filter(belongs), partnerships: partnerships.filter(belongs) },
       board: { ...board, pieces, won: pieces.every(piece => piece.locked), steps: 0 },
     };
   });

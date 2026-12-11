@@ -466,11 +466,6 @@ export class WindowGame extends Component {
       return;
     }
     if (this.catalog.get(attempt.index + 1)) {
-      if (attempt.index === 28) {
-        this.confirm.open('进入早期关卡', '第 30–70 关来自早期版本，棋盘和节奏会变化。', '继续体验',
-          () => this.openNext());
-        return;
-      }
       this.openNext();
       return;
     }

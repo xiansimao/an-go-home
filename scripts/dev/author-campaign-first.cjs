@@ -157,7 +157,6 @@ const practice = (rows, guide, ref, floors = []) => ({
 });
 
 const practiceBoards = {
-  2: practice(['c . . c<', '. . . .'], '换个朝向，点小猫向左回家', ['p0']),
   8: practice(['a> . . . . .', '. . . . . .', '. . . . . a'],
     '先出圆环，再沿原来的箭头走到屋前', ['p0', 'p0'],
     [{ type: 'portal', id: 'ring', x: 2, y: 0, to: p(4, 2), uses: 1, intent: '传送后接一次普通滑行' }]),
@@ -186,22 +185,12 @@ for (const [index, item] of introductory.entries()) {
     difficulty: { isTutorial: true, guide: item.guide, hint: item.guide, par, limit: par+6,
       reference: item.ref, campaign: { block: 2, score: campaignScore(par, index === 3 ? 1 : 0), theme: ['第一道弯','折返小路','四段归途','借个停点'][index] } } });
 }
-for (let index = 4; index < 5; index++) {
-  const number = index + 2;
-  const b = makeBoard(number, ['石桥等一等', '清晨的岔口', '并肩过桥', '两条回家路', '暮色借位'][index],
-    'basic', 2, index >= 3 ? '先借位送一只到家，再借它接住第三只' :
-      '看弯道上的箭头，先让伙伴停在交会点', practiceBoards[number]);
-  if (index >= 3) {
-    place(b, relay(k(index), k(index + 1), k(index + 2)), 0, 0, index % 2 ? 2 : 0);
-    [[6, 0], [6, 3], [6, 6]].forEach(([x, y], i) =>
-      place(b, solo(i < index - 2, k(index + i + 2)), x, y, (i + index) % 4, true));
-  } else {
-    place(b, borrowing(false, k(index), k(index + 1)), 0, 0, index % 2 ? 2 : 0);
-    [[6, 0], [0, 3], [3, 3], [6, 3]].forEach(([x, y], i) =>
-      place(b, solo(i < index, k(index + i + 2)), x, y, (i + index) % 4, index > 1));
-  }
-  levels.push(author(b));
-}
+const firstRelay = makeBoard(6, '三个伙伴接力', 'basic', 2,
+  '先借位送一只到家，再借它接住第三只。');
+firstRelay.version = 16;
+firstRelay.cells = Array.from({ length: 6 }, () => Array(5).fill('.'));
+place(firstRelay, relay('a', 'b', 'c'), 0, 0);
+levels.push(author(firstRelay, 6));
 
 for (let index = 0; index < 5; index++) {
   const number = index + 8;
@@ -270,7 +259,7 @@ if (require.main === module) {
     const previous = fs.readFileSync(dataFile, 'utf8');
     const marker = previous.indexOf('    "id": "window-30"');
     if (marker < 0) throw new Error('Legacy boundary missing');
-    const legacy = previous.slice(previous.lastIndexOf('  {', marker));
+    const tail = previous.slice(previous.lastIndexOf('  {', marker));
     const slots = levels.slice(2);
     if (slots.length !== 26 || slots[0].id !== 'window-04' || slots.at(-1).id !== 'window-29') {
       throw new Error('Invalid campaign publication range');
@@ -278,8 +267,8 @@ if (require.main === module) {
     fs.writeFileSync(path.join(project, 'assets', 'scripts', 'core', 'opening-sample.ts'),
       '// The first three boards are available before the extra-level bundle loads.\n' +
       'export const OPENING_LEVELS = ' + JSON.stringify([startup, ...levels.slice(0, 2)], null, 2) + ' as const;\n');
-    fs.writeFileSync(dataFile, '[' + JSON.stringify(slots, null, 2).slice(1, -2) + ',\n' + legacy);
-    console.log('Installed levels 1–29; levels 30–70 retained as-is.');
+    fs.writeFileSync(dataFile, '[' + JSON.stringify(slots, null, 2).slice(1, -2) + ',\n' + tail);
+    console.log('Installed levels 1–29; kept the current tail.');
   }
 }
-module.exports = { levels };
+module.exports = { levels, animal, borrowing, linkedWetland, portal, spring, solo };

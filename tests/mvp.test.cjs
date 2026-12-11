@@ -114,31 +114,18 @@ test('all authored boards have a verified solution and support a full replay loo
   assert.equal(restored.completeCount, LEVEL_COUNT);
 });
 
-test('the legacy tail retains its six-level terrain and mandatory skill cadence', () => {
-  const all = [...FIRST_LEVELS, ...extra].filter(level => !level.difficulty.chapter && !level.difficulty.campaign);
-  const ground = ['portal', 'mud', 'spring', 'turn'];
-  const skills = ['jump', 'break'];
-  const required = new Map();
-  for (const level of all) {
-    const need = new Set();
-    for (const skill of level.difficulty.skills ?? []) {
-      const difficulty = { ...level.difficulty, skills: level.difficulty.skills.filter(item => item !== skill) };
-      assert.equal(solve({ ...level, difficulty }, undefined, 120000).status, 'dead', level.id + ' ' + skill);
-      need.add(skill);
-    }
-    required.set(level.id, need);
+test('the released tail has tutorial and integration pairs at each mechanic unlock', () => {
+  const tail = extra.slice(26);
+  assert.equal(tail.length, 41);
+  assert.ok(tail.every(level => level.difficulty.campaign));
+  for (const intro of [30, 41, 52, 63]) {
+    const level = tail[intro - 30];
+    const next = tail[intro - 29];
+    assert.ok(level.difficulty.isTutorial && next.practice);
+    assert.equal(next.difficulty.isTutorial, false);
   }
-  for (let i=0;i<all.length;i++) {
-    const level=all[i];
-    assert.ok(level.floors.length >= 2 && level.floors.length <= 5, level.id);
-    const springs=level.floors.filter(f=>f.type==='spring');
-    assert.equal(new Set(springs.map(f=>f.direction)).size,springs.length,level.id);
-    if(i+6>all.length)continue;
-    const window=all.slice(i,i+6);
-    for(const kind of ground)assert.ok(window.filter(l=>l.floors.some(f=>f.type===kind)).length>=2,level.id+' '+kind);
-    for(const k of skills)assert.ok(window.filter(l=>required.get(l.id).has(k)).length>=2,level.id+' '+k);
-  }
-  assert.deepEqual([...new Set(all.flatMap(l=>l.floors.filter(f=>f.type==='turn').map(f=>f.degrees)))].sort(),[180,270,90]);
+  const angles = tail.flatMap(level => level.floors.filter(floor => floor.type === 'turn').map(floor => floor.degrees));
+  assert.deepEqual([...new Set(angles)].sort((a,b) => a-b), [45, 90, 135, 180, 225, 270, 315]);
 });
 
 test('subpack restore and version invalidation preserve prior results', () => {
